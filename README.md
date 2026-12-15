@@ -45,11 +45,10 @@ Supabase 버전은 로그인(Supabase Auth)과 RLS(행 수준 보안)로 자기 
 
 ## 확인 기록
 
-- **로컬 저장**: 2026-12-16, 로컬 SQLite 모드에서 할 일 추가, 완료, 삭제를 했고, 서버를 끈 뒤(접속 거부 확인) 다시 켜도 그대로 남았습니다. 위 캡처 1단계.
-- **Supabase 저장**: 2026-12-16, Supabase 모드에서 로그인 후 할 일 추가, 완료, 삭제를 했고, 서버를 끈 뒤 다시 켜도 그대로 남았습니다. 위 캡처 2단계.
-- **클라우드 전환**: 2026-12-16, 저장소를 SQLite에서 Supabase(Postgres)로 바꾸고, 대시보드 Table Editor의 `todos` 표에 앱에서 넣은 행이 쌓이며 `user_id`가 가입 계정 UID와 같은 것을 확인했습니다.
-- **RLS 확인**: 2026-12-16, 대시보드 Policies에서 `todos`·`tags`·`todo_tags`·`subtasks` 모두 RLS가 켜져 있고 `authenticated`용 정책 4개(select·insert·update·delete)가 있는 것을 확인했습니다. 로그인하지 않은 요청은 실제 Supabase에서 `permission denied`로 거부됐습니다.
-- **RLS 테스트**: 사용자 2명을 흉내 낸 Postgres(PGlite) 테스트 27개가 통과했습니다. 남의 할 일 조회·수정·삭제, 남의 할 일에 하위 할 일 붙이기, 소유자 바꾸기가 모두 막혔습니다. RLS를 끄면 9개가 실패하는 것도 확인했습니다.
+- **로컬 저장** (12/16): 추가·완료·삭제 해 보고 서버 껐다 켰는데 그대로 남아 있음.
+- **Supabase 저장** (12/16): 로그인해서 추가·완료·삭제 해 보고 서버 껐다 켰는데 그대로 남아 있음.
+- **클라우드 전환** (12/16): SQLite → Supabase로 바꿈. Table Editor `todos` 표에 앱에서 넣은 할 일이 쌓이고 `user_id`도 내 계정으로 찍힘.
+- **RLS 확인** (12/16): 표 4개 다 RLS 켜져 있고 정책 4개씩(select·insert·update·delete) 있음. 로그인 안 하고 접근하면 `permission denied`로 막힘.
 
 ## 구조
 
