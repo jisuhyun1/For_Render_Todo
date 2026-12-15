@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>할 일</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <h1>할 일</h1>
+      <div class="account" id="account" hidden>
+        <span id="user-email" class="summary"></span>
+        <button type="button" id="logout" class="btn small">로그아웃</button>
+      </div>
+    </header>
+
+    <section id="auth-view" class="auth" hidden>
+      <form id="auth-form" class="add-form">
+        <h2 id="auth-title">로그인</h2>
+        <label class="field"><span>이메일</span>
+          <input id="auth-email" type="email" autocomplete="email" required maxlength="254">
+        </label>
+        <label class="field"><span>비밀번호 (8자 이상)</span>
+          <input id="auth-password" type="password" autocomplete="current-password" required minlength="8" maxlength="72">
+        </label>
+        <p id="auth-error" class="error" role="alert" hidden></p>
+        <p id="auth-info" class="info" role="status" hidden></p>
+        <button type="submit" id="auth-submit" class="btn primary">로그인</button>
+        <p class="switch">
+          <span id="auth-switch-text">계정이 없나요?</span>
+          <button type="button" id="auth-switch" class="link-btn">가입하기</button>
+        </p>
+      </form>
+    </section>
+
+    <section id="app-view" hidden>
+    <p id="summary" class="summary"></p>
+
+    <form id="add-form" class="add-form" autocomplete="off">
+      <input id="add-title" class="add-title" type="text" placeholder="할 일을 입력하세요" maxlength="200" required aria-label="할 일 제목">
+      <div class="add-row">
+        <label class="field">
+          <span>마감일</span>
+          <input id="add-due" type="date">
+        </label>
+        <label class="field grow">
+          <span>태그 (쉼표로 구분)</span>
+          <input id="add-tags" type="text" placeholder="예: 회사, 급함">
+        </label>
+        <button type="submit" class="btn primary">추가</button>
+      </div>
+    </form>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <nav id="tag-filter" class="tag-filter" aria-label="태그로 거르기"></nav>
+
+    <ul id="list" class="list"></ul>
+    <p id="empty" class="empty" hidden>할 일이 없어요.</p>
+    </section>
+  </main>
+
+  <template id="todo-tpl">
+    <li class="todo">
+      <div class="todo-main">
+        <input type="checkbox" class="todo-check" aria-label="완료">
+        <button type="button" class="todo-title-btn">
+          <span class="todo-title"></span>
+          <span class="todo-meta">
+            <span class="due"></span>
+            <span class="progress"></span>
+            <span class="tags"></span>
+          </span>
+        </button>
+        <button type="button" class="icon-btn todo-delete" aria-label="삭제">✕</button>
+      </div>
+      <div class="todo-detail" hidden>
+        <form class="edit-form" autocomplete="off">
+          <label class="field"><span>제목</span><input name="title" type="text" maxlength="200" required></label>
+          <label class="field"><span>메모</span><textarea name="memo" rows="2" maxlength="2000"></textarea></label>
+          <div class="add-row">
+            <label class="field"><span>마감일</span><input name="due_date" type="date"></label>
+            <label class="field grow"><span>태그 (쉼표로 구분)</span><input name="tags" type="text"></label>
+            <button type="submit" class="btn">저장</button>
+          </div>
+        </form>
+        <div class="subtasks">
+          <h3>하위 할 일</h3>
+          <ul class="sub-list"></ul>
+          <form class="sub-form" autocomplete="off">
+            <input type="text" name="title" placeholder="하위 할 일 추가" maxlength="200" required aria-label="하위 할 일 제목">
+            <button type="submit" class="btn">추가</button>
+          </form>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
