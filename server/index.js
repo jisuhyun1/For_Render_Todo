@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { supabaseFor, appUrl } from './supabase.js';
 import * as db from './todos.js';
 import { listenLocal } from './listen.js';
+import {
+  id, todoInput, subtaskTitle, subtaskChanges, credentials, apiGuard, sendCommonError, notFoundMessage,
+} from './validate.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000; // 내 컴퓨터(localhost)에서만 접속: listen.js
@@ -12,85 +15,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'public')));
 
-// API 응답은 캐시하지 않고(로그인 쿠키가 실림), 다른 사이트에서 보낸 쓰기 요청은 막습니다.
-app.use('/api', (req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'GET' && req.headers.origin) {
-    let host;
-    try { host = new URL(req.headers.origin).host; } catch { host = null; }
-    if (host !== req.headers.host) return res.status(403).json({ error: '허용되지 않은 요청입니다.' });
-  }
-  next();
-});
-
-// ---------- 입력 검사 ----------
-class BadRequest extends Error {}
-
-function id(value) {
-  const n = Number(value);
-  if (!Number.isSafeInteger(n) || n <= 0) throw new BadRequest('잘못된 번호입니다.');
-  return n;
-}
-
-function text(value, name, { max, required = false }) {
-  if (value === null || value === undefined || value === '') {
-    if (required) throw new BadRequest(`${name}을(를) 입력하세요.`);
-    return null;
-  }
-  if (typeof value !== 'string') throw new BadRequest(`${name}은(는) 글자여야 합니다.`);
-  const v = value.trim();
-  if (required && !v) throw new BadRequest(`${name}을(를) 입력하세요.`);
-  if (v.length > max) throw new BadRequest(`${name}은(는) ${max}자 이하로 입력하세요.`);
-  return v || null;
-}
-
-function date(value) {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    throw new BadRequest('마감일은 YYYY-MM-DD 형식이어야 합니다.');
-  }
-  const d = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
-    throw new BadRequest('없는 날짜입니다.');
-  }
-  return value;
-}
-
-function bool(value, name) {
-  if (typeof value !== 'boolean') throw new BadRequest(`${name}은(는) true 또는 false여야 합니다.`);
-  return value;
-}
-
-function tagNames(value) {
-  if (!Array.isArray(value)) throw new BadRequest('태그는 목록이어야 합니다.');
-  if (value.length > 20) throw new BadRequest('태그는 20개까지 붙일 수 있습니다.');
-  const seen = new Map();
-  for (const raw of value) {
-    const name = text(raw, '태그', { max: 30 });
-    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
-  }
-  return [...seen.values()];
-}
-
-function todoInput(body, { partial }) {
-  if (!body || typeof body !== 'object') throw new BadRequest('요청 내용이 없습니다.');
-  const out = {};
-  if (!partial || 'title' in body) out.title = text(body.title, '제목', { max: 200, required: true });
-  if (!partial || 'memo' in body) out.memo = text(body.memo, '메모', { max: 2000 });
-  if (!partial || 'due_date' in body) out.due_date = date(body.due_date);
-  if (!partial || 'tags' in body) out.tags = body.tags === undefined ? [] : tagNames(body.tags);
-  if (partial && 'is_done' in body) out.is_done = bool(body.is_done, '완료 여부');
-  return out;
-}
-
-function credentials(body) {
-  const email = text(body?.email, '이메일', { max: 254, required: true });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequest('이메일 형식이 잘못되었습니다.');
-  const password = body?.password;
-  if (typeof password !== 'string' || password.length < 8) throw new BadRequest('비밀번호는 8자 이상이어야 합니다.');
-  if (password.length > 72) throw new BadRequest('비밀번호는 72자 이하로 입력하세요.');
-  return { email, password };
-}
+app.use('/api', apiGuard);
 
 // ---------- 로그인 (Supabase Auth) ----------
 const AUTH_MESSAGES = {
@@ -175,7 +100,7 @@ app.get('/api/todos', requireUser, async (req, res) => {
 
 app.get('/api/todos/:id', requireUser, async (req, res) => {
   const todo = await db.getTodo(req.sb, id(req.params.id));
-  if (!todo) return res.status(404).json({ error: '할 일을 찾을 수 없습니다.' });
+  if (!todo) return res.status(404).json({ error: notFoundMessage('할 일') });
   res.json(todo);
 });
 
@@ -185,13 +110,13 @@ app.post('/api/todos', requireUser, async (req, res) => {
 
 app.patch('/api/todos/:id', requireUser, async (req, res) => {
   const todo = await db.updateTodo(req.sb, id(req.params.id), todoInput(req.body, { partial: true }));
-  if (!todo) return res.status(404).json({ error: '할 일을 찾을 수 없습니다.' });
+  if (!todo) return res.status(404).json({ error: notFoundMessage('할 일') });
   res.json(todo);
 });
 
 app.delete('/api/todos/:id', requireUser, async (req, res) => {
   if (!(await db.deleteTodo(req.sb, id(req.params.id)))) {
-    return res.status(404).json({ error: '할 일을 찾을 수 없습니다.' });
+    return res.status(404).json({ error: notFoundMessage('할 일') });
   }
   res.status(204).end();
 });
@@ -203,32 +128,28 @@ app.get('/api/tags', requireUser, async (req, res) => {
 
 app.delete('/api/tags/:id', requireUser, async (req, res) => {
   if (!(await db.deleteTag(req.sb, id(req.params.id)))) {
-    return res.status(404).json({ error: '태그를 찾을 수 없습니다.' });
+    return res.status(404).json({ error: notFoundMessage('태그') });
   }
   res.status(204).end();
 });
 
 // ---------- 하위 할 일 ----------
 app.post('/api/todos/:id/subtasks', requireUser, async (req, res) => {
-  const title = text(req.body?.title, '하위 할 일', { max: 200, required: true });
+  const title = subtaskTitle(req.body);
   const sub = await db.addSubtask(req.sb, id(req.params.id), title);
-  if (!sub) return res.status(404).json({ error: '할 일을 찾을 수 없습니다.' });
+  if (!sub) return res.status(404).json({ error: notFoundMessage('할 일') });
   res.status(201).json(sub);
 });
 
 app.patch('/api/subtasks/:id', requireUser, async (req, res) => {
-  const body = req.body || {};
-  const changes = {};
-  if ('title' in body) changes.title = text(body.title, '하위 할 일', { max: 200, required: true });
-  if ('is_done' in body) changes.is_done = bool(body.is_done, '완료 여부');
-  const sub = await db.updateSubtask(req.sb, id(req.params.id), changes);
-  if (!sub) return res.status(404).json({ error: '하위 할 일을 찾을 수 없습니다.' });
+  const sub = await db.updateSubtask(req.sb, id(req.params.id), subtaskChanges(req.body || {}));
+  if (!sub) return res.status(404).json({ error: notFoundMessage('하위 할 일') });
   res.json(sub);
 });
 
 app.delete('/api/subtasks/:id', requireUser, async (req, res) => {
   if (!(await db.deleteSubtask(req.sb, id(req.params.id)))) {
-    return res.status(404).json({ error: '하위 할 일을 찾을 수 없습니다.' });
+    return res.status(404).json({ error: notFoundMessage('하위 할 일') });
   }
   res.status(204).end();
 });
@@ -248,9 +169,7 @@ const DB_ERRORS = {
 };
 
 app.use((err, req, res, next) => {
-  if (err instanceof BadRequest) return res.status(400).json({ error: err.message });
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON 형식이 잘못되었습니다.' });
-  if (err.type === 'entity.too.large') return res.status(413).json({ error: '요청이 너무 큽니다.' });
+  if (sendCommonError(err, res)) return;
   if (err instanceof db.DbError && DB_ERRORS[err.code]) {
     const [status, message] = DB_ERRORS[err.code];
     return res.status(status).json({ error: message });
