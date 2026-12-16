@@ -4,10 +4,10 @@ import express from 'express';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as db from './db.js';
+import { listenLocal } from '../server/listen.js';
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = '127.0.0.1';
+const PORT = Number(process.env.PORT) || 3000; // 내 컴퓨터(localhost)에서만 접속
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
@@ -124,21 +124,4 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: '서버 오류가 났습니다.' });
 });
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`Todo 앱 (로컬 모드): http://localhost:${PORT}  (DB: ${db.dbPath})`);
-});
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`\n[실행 오류] ${PORT}번 포트를 다른 프로그램이 쓰고 있습니다. 켜 둔 서버를 끄거나 PORT를 바꿔 주세요.\n`);
-  } else console.error(err);
-  process.exit(1);
-});
-
-function shutdown() {
-  server.close(() => {
-    db.close();
-    process.exit(0);
-  });
-}
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+await listenLocal(app, PORT, { label: `Todo 앱 (로컬 모드, DB: ${db.dbPath})`, onClose: db.close });
