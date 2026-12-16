@@ -49,6 +49,8 @@ const q = {
       FROM tags g LEFT JOIN todo_tags x ON x.tag_id = g.id
      GROUP BY g.id ORDER BY g.name`),
   deleteTag: db.prepare(`DELETE FROM tags WHERE id = ?`),
+  // 어떤 할 일에도 안 붙은 태그 ("#건강 0"처럼 목록에 남지 않게)
+  pruneTags: db.prepare(`DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM todo_tags)`),
   nextPosition: db.prepare(`SELECT COALESCE(MAX(position), 0) + 1 AS p FROM subtasks WHERE todo_id = ?`),
   insertSubtask: db.prepare(`INSERT INTO subtasks (todo_id, title, position) VALUES (?, ?, ?)`),
   subtask: db.prepare(`SELECT id, todo_id, title, is_done, position FROM subtasks WHERE id = ?`),
@@ -88,6 +90,7 @@ function setTags(todoId, names) {
     const { id } = q.tagByName.get(name);
     q.linkTag.run(todoId, id);
   }
+  q.pruneTags.run();
 }
 
 export function listTodos({ tagId } = {}) {
@@ -122,7 +125,13 @@ export function updateTodo(id, changes) {
   return getTodo(id);
 }
 
-export const deleteTodo = (id) => q.deleteTodo.run(id).changes > 0;
+export function deleteTodo(id) {
+  return tx(() => {
+    const deleted = q.deleteTodo.run(id).changes > 0;
+    if (deleted) q.pruneTags.run();
+    return deleted;
+  });
+}
 export const listTags = () => q.tags.all();
 export const deleteTag = (id) => q.deleteTag.run(id).changes > 0;
 
