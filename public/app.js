@@ -45,6 +45,22 @@ async function run(fn) {
   }
 }
 
+// 폼 제출 중에는 버튼을 막고 입력칸을 잠급니다.
+// Enter를 빠르게 두 번 눌러 같은 할 일이 두 번 들어가거나, 응답을 기다리는 사이 새로 친 글자가 지워지는 것을 막습니다.
+async function submitOnce(form, fn) {
+  if (form.dataset.busy) return;
+  form.dataset.busy = '1';
+  const controls = [...form.elements];
+  const before = controls.map((c) => [c.disabled, c.readOnly]);
+  controls.forEach((c) => (c.type === 'submit' ? (c.disabled = true) : (c.readOnly = true)));
+  try {
+    await run(fn);
+  } finally {
+    controls.forEach((c, i) => { [c.disabled, c.readOnly] = before[i]; });
+    delete form.dataset.busy;
+  }
+}
+
 async function load() {
   const query = state.tagFilter ? `?tag=${state.tagFilter}` : '';
   const [todos, tags] = await Promise.all([api('GET', `/todos${query}`), api('GET', '/tags')]);
@@ -154,7 +170,7 @@ function renderTodo(todo) {
   };
 
   $('.todo-delete', li).onclick = () => {
-    if (!confirm(`"${todo.title}"을(를) 지울까요? 하위 할 일도 함께 지워져요.`)) return;
+    if (!confirm(`"${todo.title}" 할 일을 지울까요? 하위 할 일도 함께 지워져요.`)) return;
     run(async () => {
       await api('DELETE', `/todos/${todo.id}`);
       state.open.delete(todo.id);
@@ -170,7 +186,7 @@ function renderTodo(todo) {
   form.elements.namedItem('tags').value = todo.tags.map((t) => t.name).join(', ');
   form.onsubmit = (e) => {
     e.preventDefault();
-    run(async () => {
+    submitOnce(form, async () => {
       await api('PATCH', `/todos/${todo.id}`, {
         title: form.elements.namedItem('title').value,
         memo: form.elements.namedItem('memo').value,
@@ -198,7 +214,7 @@ function renderTodo(todo) {
   const subForm = $('.sub-form', li);
   subForm.onsubmit = (e) => {
     e.preventDefault();
-    run(async () => {
+    submitOnce(subForm, async () => {
       await api('POST', `/todos/${todo.id}/subtasks`, { title: subForm.elements.namedItem('title').value });
       await load();
       document.querySelector(`[data-id="${todo.id}"] .sub-form input`)?.focus();
@@ -212,7 +228,7 @@ function renderTodo(todo) {
 // ---------- 추가 ----------
 $('#add-form').onsubmit = (e) => {
   e.preventDefault();
-  run(async () => {
+  submitOnce(e.target, async () => {
     const title = $('#add-title');
     await api('POST', '/todos', {
       title: title.value,
