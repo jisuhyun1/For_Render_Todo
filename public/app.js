@@ -4,6 +4,8 @@
 const state = { todos: [], tags: [], tagFilter: null, open: new Set() };
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const X_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const xIcon = () => { const t = document.createElement('template'); t.innerHTML = X_ICON; return t.content.firstChild; };
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -81,18 +83,26 @@ function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function dueBadge(due, done) {
-  if (!due) return null;
+const WEEKDAYS = '일월화수목금토';
+
+// 마감일 열: 위에 날짜, 아래에 "오늘"·"N일 지남"·"D-N". 오늘과 지난 마감에만 형광펜을 칠합니다.
+// D-표시는 3일 이내만 (PRD 기준), 완료한 할 일은 날짜만.
+function dueColumn(due, done) {
+  const box = el('span', { className: 'due' });
+  if (!due) return box;
   const days = Math.round((Date.parse(due) - Date.parse(todayStr())) / 86400000);
   const [, m, d] = due.split('-').map(Number);
-  let label = `마감 ${m}/${d}`;
-  let cls = 'badge';
+  const weekday = WEEKDAYS[new Date(due + 'T00:00:00').getDay()];
+  box.append(el('span', { className: 'due-date', textContent: m + '/' + d + ' ' + weekday }));
+  box.setAttribute('aria-label', '마감 ' + m + '월 ' + d + '일');
+  let when = null;
   if (!done) {
-    if (days < 0) { label += ` · ${-days}일 지남`; cls += ' overdue'; }
-    else if (days === 0) { label += ' · 오늘'; cls += ' soon'; }
-    else if (days <= 3) { label += ` · D-${days}`; cls += ' soon'; }
+    if (days < 0) { when = -days + '일 지남'; box.classList.add('marked', 'overdue'); }
+    else if (days === 0) { when = '오늘'; box.classList.add('marked'); }
+    else if (days <= 3) { when = 'D-' + days; box.classList.add('soon'); }
   }
-  return el('span', { className: cls, textContent: label });
+  if (when) box.append(el('span', { className: 'due-when', textContent: when }));
+  return box;
 }
 
 // ---------- 그리기 ----------
@@ -121,7 +131,7 @@ function renderTagFilter() {
     chip.setAttribute('aria-pressed', String(state.tagFilter === tag.id));
     chip.onclick = () => run(() => { state.tagFilter = tag.id; return load(); });
 
-    const x = el('span', { className: 'x', textContent: '×', title: '태그 삭제' });
+    const x = el('span', { className: 'x', title: '태그 삭제' }, xIcon());
     x.setAttribute('role', 'button');
     x.setAttribute('aria-label', `${tag.name} 태그 삭제`);
     x.onclick = (e) => {
@@ -147,17 +157,18 @@ function renderTodo(todo) {
   });
 
   $('.todo-title', li).textContent = todo.title;
-  const badge = dueBadge(todo.due_date, todo.is_done);
-  if (badge) $('.due', li).replaceWith(badge); else $('.due', li).remove();
+  $('.due', li).replaceWith(dueColumn(todo.due_date, todo.is_done));
 
   const { done, total } = todo.progress;
   if (total) {
     const p = $('.progress', li);
-    p.className = `badge${done === total ? ' all-done' : ''}`;
-    p.textContent = `${done}/${total} 완료`;
+    p.classList.toggle('all-done', done === total);
+    p.textContent = '하위 ' + done + '/' + total;
   } else $('.progress', li).remove();
 
-  $('.tags', li).replaceWith(...todo.tags.map((t) => el('span', { className: 'badge tag', textContent: `#${t.name}` })));
+  const tagBox = $('.meta-tags', li);
+  if (todo.tags.length) tagBox.replaceChildren(...todo.tags.map((t) => el('span', { textContent: '#' + t.name })));
+  else tagBox.remove();
 
   const detail = $('.todo-detail', li);
   const titleBtn = $('.todo-title-btn', li);
@@ -205,7 +216,7 @@ function renderTodo(todo) {
       await api('PATCH', `/subtasks/${s.id}`, { is_done: box.checked });
       await load();
     });
-    const del = el('button', { type: 'button', className: 'icon-btn', textContent: '✕' });
+    const del = el('button', { type: 'button', className: 'icon-btn' }, xIcon());
     del.setAttribute('aria-label', `${s.title} 삭제`);
     del.onclick = () => run(async () => { await api('DELETE', `/subtasks/${s.id}`); await load(); });
     return el('li', { className: `sub-item${s.is_done ? ' done' : ''}` }, box, el('span', { textContent: s.title }), del);
@@ -273,7 +284,7 @@ async function showApp(user, { local = false } = {}) {
   $('#app-view').hidden = false;
   $('#account').hidden = false;
   $('#logout').hidden = local; // 로컬 SQLite 모드에는 로그인이 없음
-  $('#user-email').textContent = user.email;
+  $('#user-email').textContent = local ? '이 컴퓨터에 저장 (todo.db)' : user.email;
   await run(load);
 }
 

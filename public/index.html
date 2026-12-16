@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>할 일</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -39,7 +40,7 @@
     <p id="summary" class="summary"></p>
 
     <form id="add-form" class="add-form" autocomplete="off">
-      <input id="add-title" class="add-title" type="text" placeholder="할 일을 입력하세요" maxlength="200" required aria-label="할 일 제목">
+      <input id="add-title" class="add-title" type="text" placeholder="할 일" maxlength="200" required aria-label="할 일 제목">
       <div class="add-row">
         <label class="field">
           <span>마감일</span>
@@ -69,12 +70,12 @@
         <button type="button" class="todo-title-btn">
           <span class="todo-title"></span>
           <span class="todo-meta">
-            <span class="due"></span>
             <span class="progress"></span>
-            <span class="tags"></span>
+            <span class="meta-tags"></span>
           </span>
         </button>
-        <button type="button" class="icon-btn todo-delete" aria-label="삭제">✕</button>
+        <span class="due"></span>
+        <button type="button" class="icon-btn todo-delete" aria-label="삭제"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="todo-detail" hidden>
         <form class="edit-form" autocomplete="off">
