@@ -6,7 +6,7 @@ Supabase 버전은 로그인(Supabase Auth)과 RLS(행 수준 보안)로 자기 
 
 - 기획서: [PRD.md](PRD.md)
 - 화면: 아래 [작동 화면](#작동-화면)
-- 확인 기록: 아래 [확인 기록](#확인-기록)
+- 확인 기록: 아래 [확인 기록](#확인-기록), [문제 해결 기록](#문제-해결-기록)
 
 ## 기능
 
@@ -14,7 +14,7 @@ Supabase 버전은 로그인(Supabase Auth)과 RLS(행 수준 보안)로 자기 
 |---|---|
 | CRUD | 할 일 추가, 목록, 완료 표시와 되돌리기, 수정(제목·메모·마감일·태그), 삭제 |
 | 마감일 | "D-2", "오늘", "1일 지남"으로 표시하고, 마감이 가까운 순으로 정렬 |
-| 태그 | 할 일 하나에 태그 여러 개. 태그를 누르면 그 태그의 할 일만 보기 |
+| 태그 | 할 일 하나에 태그 여러 개. 태그를 누르면 그 태그의 할 일만 보기. 아무 할 일에도 안 붙은 태그는 자동으로 정리 |
 | 하위 할 일 | 할 일 아래 체크리스트, "1/3 완료" 진행도 표시 |
 | 로그인 (Supabase) | 이메일과 비밀번호로 가입·로그인·로그아웃. 가입 확인 메일 지원 |
 
@@ -49,6 +49,24 @@ Supabase 버전은 로그인(Supabase Auth)과 RLS(행 수준 보안)로 자기 
 - **Supabase 저장** (12/16): 로그인해서 추가·완료·삭제 해 보고 서버 껐다 켰는데 그대로 남아 있음.
 - **클라우드 전환** (12/16): SQLite → Supabase로 바꿈. Table Editor `todos` 표에 앱에서 넣은 할 일이 쌓이고 `user_id`도 내 계정으로 찍힘.
 - **RLS 확인** (12/16): 표 4개 다 RLS 켜져 있고 정책 4개씩(select·insert·update·delete) 있음. 로그인 안 하고 접근하면 `permission denied`로 막힘.
+- **RLS 테스트** (12/16): 사용자 2명 흉내 낸 테스트 27개 통과. 남의 할 일 보기·고치기·지우기, 남의 할 일에 하위 할 일 붙이기, 소유자 바꾸기 다 막힘. RLS 끄고 돌리면 10개 실패(중간에 멈춤 포함)해서 테스트가 RLS를 진짜로 잡는 것도 확인. → `npm run test:rls`, `npm run test:rls-off`
+
+## 문제 해결 기록
+
+만들면서 겪은 문제를 "증상 → 원인 → 해결"로 적음.
+
+| 증상 | 원인 | 해결 |
+|---|---|---|
+| 크롬·엣지에서 `localhost:3000`이 안 열림 (앱 안 브라우저에서만 열림) | Windows 브라우저는 localhost를 IPv6(`::1`)로 먼저 찾는데 서버는 `127.0.0.1`만 열고 있었음 | `127.0.0.1`과 `::1` 둘 다 열게 함 (`server/listen.js`). 바깥 기기에서 들어오는 `0.0.0.0`은 일부러 안 씀 |
+| Supabase에 연결이 안 됨 | 대시보드에서 복사한 `SUPABASE_URL` 뒤에 `/rest/v1/`이 붙어 있었음 | 주소에서 `https://…supabase.co` 부분만 쓰게 함 (`server/supabase.js`) |
+| 서버가 "3000번 포트 사용 중"으로 안 켜짐 | 전에 켠 서버가 백그라운드에 남아서 포트를 잡고 있었음 | 남은 서버를 끄고, 포트가 겹치면 뭘 하면 되는지 안내 문구를 띄우게 함 |
+| 가입 확인 메일 링크를 눌렀는데 로그인이 안 됨 | 링크가 만료됐거나 이미 쓴 링크였음 | 실패하면 "링크가 만료되었거나 잘못되었어요" 안내를 보여 줌 |
+| `2026-02-30` 같은 없는 날짜가 저장됨 (SQLite) | `CHECK (x = date(x))`는 `date()`가 NULL을 주면 그냥 통과함 | `CHECK (x IS date(x))`로 바꾸고, 서버에서도 날짜를 한 번 더 검사 |
+| 로그인 전에 숨겨야 할 화면이 보임 | CSS `display: grid`가 `hidden` 속성을 덮어씀 | `[hidden] { display: none !important }` 추가 |
+| 수정 폼에서 제목 칸 값을 못 읽을 수 있음 | `form.title`이 폼 자체의 `title` 속성과 이름이 겹침 | `form.elements.namedItem('title')`로 읽음 |
+| Enter를 빨리 두 번 누르면 같은 할 일이 두 번 들어감 (리뷰) | 요청 중에도 폼을 또 보낼 수 있었음 | 요청 중엔 버튼을 막고 입력칸을 잠금 (`public/app.js`) |
+| 할 일을 지워도 `#건강 0` 같은 빈 태그가 남음 (리뷰) | 태그는 할 일과 따로 저장돼서 연결이 없어져도 남음 | 태그를 바꾸거나 할 일을 지우면 빈 태그를 같이 지움 |
+| 수정할 때 태그 저장이 실패하면 제목만 바뀐 채 오류 (리뷰, Supabase) | 제목 고치기와 태그 바꾸기가 따로 따로 요청됨 | 태그가 실패하면 제목 등을 원래 값으로 되돌림 (`server/todos.js`) |
 
 ## 구조
 
@@ -60,9 +78,10 @@ Supabase 버전은 로그인(Supabase Auth)과 RLS(행 수준 보안)로 자기 
 | 경로 | 역할 |
 |---|---|
 | `public/` | 화면 (HTML/CSS/JS). 백엔드 API만 부르고, DB나 키를 모름 |
-| `server/` | 2단계 Supabase 백엔드: API, 로그인, 입력 검사 (`index.js`), Supabase 접속 (`supabase.js`), 데이터 접근 (`todos.js`) |
+| `server/` | 2단계 Supabase 백엔드: API와 로그인 (`index.js`), Supabase 접속 (`supabase.js`), 데이터 접근 (`todos.js`). 두 버전이 같이 쓰는 입력 검사 (`validate.js`)와 서버 띄우기 (`listen.js`) |
 | `supabase/schema.sql` | Supabase 표 4개, RLS 정책, 트리거, 태그 함수 |
 | `local-sqlite/` | 1단계 로컬 SQLite 백엔드 (`server.js`, `db.js`, `schema.sql`) |
+| `tests/` | 테스트: 로컬 API (`api-local`), Supabase 데이터 코드 (`todos-supabase`), RLS (`rls`) |
 | `PRD.md` | 기획서 |
 
 보안 설계(Supabase 버전):
@@ -104,3 +123,13 @@ http://localhost:3000 을 열면 됩니다. 데이터는 프로젝트 폴더의 
    http://localhost:3000 에서 가입하고 확인 메일의 링크를 누른 뒤 로그인합니다.
 
 `.env`와 `todo.db`는 `.gitignore`에 있어서 저장소에 올라가지 않습니다.
+
+### 테스트
+
+```
+npm test
+```
+
+- `test:api`: 로컬 SQLite 서버를 임시 DB로 띄워서 CRUD, 태그, 하위 할 일, 입력 검사 확인 (내 `todo.db`는 안 건드림)
+- `test:supabase`: 가짜 Supabase로 수정 실패 시 되돌리기, 빈 태그 정리 확인
+- `test:rls`: `supabase/schema.sql`을 PGlite(Node에서 도는 Postgres)에 올려서 사용자끼리 데이터가 막히는지 확인. `test:rls-off`는 RLS를 끄고 돌려서 실패가 나오는지 확인
