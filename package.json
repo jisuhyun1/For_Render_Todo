@@ -10,11 +10,19 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --watch --env-file-if-exists=.env server/index.js",
-    "start:local": "node --env-file-if-exists=.env local-sqlite/server.js"
+    "start:local": "node --env-file-if-exists=.env local-sqlite/server.js",
+    "test": "node tests/api-local.test.mjs && node tests/todos-supabase.test.mjs && node tests/rls.test.mjs",
+    "test:api": "node tests/api-local.test.mjs",
+    "test:supabase": "node tests/todos-supabase.test.mjs",
+    "test:rls": "node tests/rls.test.mjs",
+    "test:rls-off": "node tests/rls.test.mjs --no-rls"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
   }
 }
