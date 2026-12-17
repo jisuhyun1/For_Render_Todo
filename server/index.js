@@ -3,7 +3,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { supabaseFor, appUrl } from './supabase.js';
 import * as db from './todos.js';
-import { listenLocal } from './listen.js';
+import { startServer } from './listen.js';
 import {
   id, todoInput, subtaskTitle, subtaskChanges, credentials, apiGuard, sendCommonError, notFoundMessage,
 } from './validate.js';
@@ -181,4 +181,4 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: '서버 오류가 났습니다.' });
 });
 
-await listenLocal(app, PORT, { label: 'Todo 앱 (DB: Supabase)' });
+await startServer(app, PORT, { label: 'Todo 앱 (DB: Supabase)' });

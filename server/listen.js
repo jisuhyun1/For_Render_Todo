@@ -1,6 +1,14 @@
-// 내 컴퓨터에서만 접속되게 띄웁니다: IPv4(127.0.0.1)와 IPv6(::1) localhost 둘 다.
-// Windows 브라우저는 localhost를 ::1로 먼저 찾는 경우가 많아서, 127.0.0.1만 열면 "안 열림"이 될 수 있습니다.
-// 0.0.0.0처럼 바깥(같은 와이파이의 다른 기기)에서 들어올 수 있는 주소에는 열지 않습니다.
+// 서버를 어느 주소에서 받을지 정합니다.
+//
+// * 내 컴퓨터(기본): IPv4(127.0.0.1)와 IPv6(::1) localhost 둘 다. 바깥(같은 와이파이의 다른 기기)에서는 못 들어옵니다.
+//   Windows 브라우저는 localhost를 ::1로 먼저 찾는 경우가 많아서, 127.0.0.1만 열면 "안 열림"이 될 수 있습니다.
+// * 배포(Render 등): 0.0.0.0. 클라우드는 바깥에서 들어온 요청을 서버로 넘겨 주므로 모든 주소에서 받아야 합니다.
+//   Render는 RENDER 환경변수를 스스로 넣어 주므로 따로 설정하지 않아도 됩니다. 다른 곳에서는 HOST=0.0.0.0을 넣으면 됩니다.
+export function hostsToListen(env = process.env) {
+  if (env.HOST) return [env.HOST];
+  if (env.RENDER) return ['0.0.0.0'];
+  return ['127.0.0.1', '::1'];
+}
 
 function fail(port, err) {
   if (err.code === 'EADDRINUSE') {
@@ -23,9 +31,14 @@ function listenOn(app, port, host) {
   });
 }
 
-export async function listenLocal(app, port, { label, onClose } = {}) {
-  const servers = [await listenOn(app, port, '127.0.0.1'), await listenOn(app, port, '::1')].filter(Boolean);
-  console.log(`${label}: http://localhost:${port}`);
+export async function startServer(app, port, { label, onClose } = {}) {
+  const hosts = hostsToListen();
+  const servers = [];
+  for (const host of hosts) {
+    const server = await listenOn(app, port, host);
+    if (server) servers.push(server);
+  }
+  console.log(`${label}: http://localhost:${port}  (받는 주소: ${hosts.join(', ')})`);
 
   const shutdown = () => {
     let left = servers.length;

@@ -7,7 +7,10 @@ import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@s
 
 const rawUrl = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-export const appUrl = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`;
+// 가입 확인 메일의 링크가 돌아올 주소. 배포하면 공개 주소여야 합니다.
+// APP_URL이 없으면 Render가 넣어 주는 RENDER_EXTERNAL_URL(https://…onrender.com)을, 그것도 없으면 localhost를 씁니다.
+export const appUrl = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`)
+  .replace(/\/+$/, '');
 
 function fail(message) {
   console.error(`\n[설정 오류] ${message}\n.env.example을 참고해 .env를 채워 주세요.\n`);

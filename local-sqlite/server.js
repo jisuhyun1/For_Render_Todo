@@ -4,7 +4,7 @@ import express from 'express';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as db from './db.js';
-import { listenLocal } from '../server/listen.js';
+import { startServer } from '../server/listen.js';
 import { id, todoInput, subtaskTitle, subtaskChanges, apiGuard, sendCommonError, notFoundMessage } from '../server/validate.js';
 
 const app = express();
@@ -64,4 +64,4 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: '서버 오류가 났습니다.' });
 });
 
-await listenLocal(app, PORT, { label: `Todo 앱 (로컬 모드, DB: ${db.dbPath})`, onClose: db.close });
+await startServer(app, PORT, { label: `Todo 앱 (로컬 모드, DB: ${db.dbPath})`, onClose: db.close });
