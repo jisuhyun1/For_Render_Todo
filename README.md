@@ -133,3 +133,16 @@ npm test
 - `test:api`: 로컬 SQLite 서버를 임시 DB로 띄워서 CRUD, 태그, 하위 할 일, 입력 검사 확인 (내 `todo.db`는 안 건드림)
 - `test:supabase`: 가짜 Supabase로 수정 실패 시 되돌리기, 빈 태그 정리 확인
 - `test:rls`: `supabase/schema.sql`을 PGlite(Node에서 도는 Postgres)에 올려서 사용자끼리 데이터가 막히는지 확인. `test:rls-off`는 RLS를 끄고 돌려서 실패가 나오는지 확인
+
+### 배포: Render 무료 웹 서비스 1개
+
+화면 파일(`public/`)도 백엔드(Express)가 함께 보내므로 서비스 하나로 됩니다. 배포하는 것은 2단계 Supabase 버전이에요(로컬 SQLite 파일은 Render 무료 디스크에서 재시작하면 사라짐).
+
+| 항목 | 값 |
+|---|---|
+| Build Command | `npm ci` |
+| Start Command | `npm start` |
+| 환경변수 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_URL` (공개 주소) |
+
+- 서버는 Render에서 자동으로 `0.0.0.0`과 Render가 주는 `PORT`로 받습니다. 내 컴퓨터에서는 지금처럼 localhost에서만 받아요 (`server/listen.js`).
+- 배포 뒤 Supabase 대시보드 **Authentication > URL Configuration**에서 Site URL과 Redirect URLs를 공개 주소(`https://…onrender.com`, `…/auth/callback`)로 바꿔야 가입 확인 메일 링크가 돌아옵니다.
